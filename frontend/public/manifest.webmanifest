@@ -1,0 +1,15 @@
+{
+  "name": "RescueSync",
+  "short_name": "RescueSync",
+  "id": "/",
+  "start_url": "/guides",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#a53505",
+  "background_color": "#fffcf7",
+  "icons": [
+    {"src":"/rescue-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/rescue-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"/rescue-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

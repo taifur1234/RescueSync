@@ -1,0 +1,34 @@
+{
+  "name": "rescuesync-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:netlify": "vite build && node scripts/netlify.mjs",
+    "preview": "vite preview",
+    "test:a11y": "node scripts/accessibility.mjs",
+    "test:layout": "node scripts/layout-audit.mjs",
+    "test:dev": "node scripts/accessibility.mjs --dev",
+    "test:perf": "node scripts/performance.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "axios": "^1.13.0",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^1.94.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.10.0",
+    "socket.io-client": "^4.8.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^5.1.0",
+    "axe-core": "^4.14.1",
+    "playwright-core": "^1.66.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^7.2.0"
+  }
+}

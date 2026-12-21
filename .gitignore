@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.log
+/.netlify/
+frontend/.netlify/
+/*.png
+/*.pdf
+/*-results.json
+*.pem
+*.key
+*.pfx
+*.csv
+.DS_Store
+Thumbs.db

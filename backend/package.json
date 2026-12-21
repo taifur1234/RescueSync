@@ -1,0 +1,29 @@
+{
+  "name": "rescuesync-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nodemon server.js",
+    "start": "node server.js",
+    "test": "node --test",
+    "test:e2e": "node scripts/rescue-flow.mjs",
+    "test:burst": "node scripts/rescue-burst.mjs",
+    "test:dispatch": "node scripts/phase13.mjs",
+    "admin:init": "node init-admin.js"
+  },
+  "dependencies": {
+    "axios": "^1.13.0",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^8.1.0",
+    "mongoose": "^8.24.15",
+    "sharp": "^0.34.5",
+    "socket.io": "^4.8.4"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.10"
+  }
+}
