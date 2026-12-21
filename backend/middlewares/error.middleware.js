@@ -11,5 +11,8 @@ export function errorHandler(err, req, res, next) {
     return res.status(err.status).json({ error: 'Request rejected' })
   }
   console.error('Request failed', err.name, err.code)
+  if (['MongoNetworkError', 'MongoNetworkTimeoutError', 'MongoServerSelectionError', 'MongooseServerSelectionError'].includes(err.name)) {
+    return res.status(503).json({ error: 'Database temporarily unavailable' })
+  }
   res.status(500).json({ error: 'Internal server error' })
 }
