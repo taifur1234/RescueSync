@@ -38,6 +38,29 @@
   letter-spacing: -.055em;
 }
 .mission-copy h1:lang(hi) {line-height:1.25; letter-spacing:normal}
+.dispatch-example {background:linear-gradient(115deg,#fff 30%,#f6f3ed)}
+.bridge-toggle {
+  display:flex;
+  align-items:center;
+  width:42px;
+  height:24px;
+  border-radius:20px;
+  background:#596673;
+  padding:3px;
+}
+.bridge-toggle::before {
+  content:"";
+  width:18px;
+  height:18px;
+  border-radius:50%;
+  background:white;
+}
+[aria-pressed=true] .bridge-toggle {background:var(--color-rust)}
+[aria-pressed=true] .bridge-toggle::before {transform:translateX(18px)}
+@media(prefers-reduced-motion:no-preference){
+  .bridge-toggle::before {transition:transform .18s ease-out}
+  .dispatch-example path {transition:stroke .2s ease-out}
+}
 .mission-foot {
   display:flex;
   gap: 1rem;

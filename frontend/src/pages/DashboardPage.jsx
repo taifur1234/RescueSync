@@ -1,10 +1,15 @@
 import {EmptyState,LoadingRows,RefreshError,StatusBadge} from '../components/DashboardFeedback.jsx'
+import {PlayCircle} from 'lucide-react'
 import {lazy,Suspense} from 'react'
+const Simulation=lazy(()=>import('../components/Simulation.jsx'))
 import {PackageOpen,ChartColumn} from 'lucide-react'
 const Community=lazy(()=>import('../components/Community.jsx'))
 const Analytics=lazy(()=>import('../components/Analytics.jsx'))
+const ClosureLab=lazy(()=>import('../components/ClosureLab.jsx'))
 import {Analysis} from '../components/IncidentAssist.jsx'
 import {localReport,withRatings,recommend,skillNames} from '../components/intelligence.js'
+import {compareRoadMatches,roadLabel} from '../components/roadMatch.js'
+import {compareUrgency,priority} from '../components/dispatchPriority.js'
 import {ClipboardList,Layers,MapPinned,UserCheck} from 'lucide-react'
 import {AccountTools,Contacts,Media} from '../components/Extras.jsx'
 import Relief from '../components/Relief.jsx'
@@ -29,7 +34,7 @@ const states = {pending:['Pending','लंबित'],approved:['Approved','स�
 const actions = {approve:['Approve','स्वीकारें'],reject:['Reject','अस्वीकारें'],revoke:['Revoke verification','सत्यापन हटाएँ'],suspend:['Suspend','निलंबित करें'],restore:['Restore','बहाल करें']}
 const roles = {admin:['Admin','प्रशासक'],citizen:['Citizen','नागरिक'],volunteer:['Volunteer','स्वयंसेवक'],suspended:['Suspended','निलंबित']}
 const active = row=>!['cancelled','resolved'].includes(row.status)
-const priority = row=>row.priority || (row.kind==='sos'?'critical':'normal')
+const unassigned = row=>row.status==='submitted'&&!row.activeVolunteer
 const select = 'ui-filter'
 const button = 'ui-button ui-primary'
 const tag = (label,status)=><StatusBadge status={status}>{label}</StatusBadge>
@@ -122,20 +127,21 @@ export default function DashboardPage({user,t}) {
   const emergency = tab==='emergencies'
   const review = tab==='applications'
   const activity = tab==='activity'
-  const options = emergency?{active:['Active','सक्रिय'],...steps}:review?states:{...roles,available:['Available volunteers','उपलब्ध स्वयंसेवक']}
-  const labels = {expired:['Offer expired','समय समाप्त'],reopened:['Still needs help','मदद बाकी'],assigned:["Assigned","सौंपा गया"],withdrawn:["Withdrawn","वापस लिया"],declined:["Declined","मना किया"],...actions,...levels,...steps}
+  const options = emergency?{active:['Active','सक्रिय'],unassigned:['Unassigned','बिना आवंटन'],...steps}:review?states:{...roles,available:['Available volunteers','उपलब्ध स्वयंसेवक']}
+  const labels = {reprioritized:['Released for critical case','गंभीर मामले के लिए मुक्त'],rerouted:['Reassigned after road closure','बंदी के बाद पुनः आवंटन'],roadBlocked:['Road blocked','सड़क बंद'],detour:['Route changed','मार्ग बदला'],expired:['Offer expired','समय समाप्त'],reopened:['Still needs help','मदद बाकी'],assigned:["Assigned","सौंपा गया"],withdrawn:["Withdrawn","वापस लिया"],declined:["Declined","मना किया"],...actions,...levels,...steps}
   let rows
   if (activity) {
     rows = [...users.flatMap(u=>(u.events||[]).map(e=>({...e,target:u.fullName}))),
       ...requests.flatMap(r=>(r.changes||[]).map(e=>({...e,target:'#'+r._id.slice(0,8)})))]
       .sort((a,b)=>b.at.localeCompare(a.at)).map(e=>({...e,actorName:e.actor==='dispatch'?t('Auto dispatch','स्वचालित आवंटन'):e.actor==='demo-dispatch'?t('Demo dispatch','डेमो आवंटन'):byId.get(e.actor)?.fullName||'—',label:t(...(labels[e.action]||[e.action,e.action]))}))
   } else if (emergency) {
-    rows = requests.filter(r=>(!level||priority(r)===level)&&(!filter||(filter==='active'?active(r):filter===r.status)))
+    rows = requests.filter(r=>(!level||priority(r)===level)&&(!filter||(filter==='active'?active(r):filter==='unassigned'?unassigned(r):filter===r.status)))
       .map(r=>({...r,ownerName:byId.get(r.owner)?.fullName,kindName:kindLabel(r.kind,t)}))
-      .sort((a,b)=>Number(active(b))-Number(active(a)) || (active(a)?Object.keys(levels).indexOf(priority(a))-Object.keys(levels).indexOf(priority(b)):0))
+      .sort((a,b)=>Number(active(b))-Number(active(a)) || (active(a)?compareUrgency(a,b):0))
   } else if (review) {
     rows = users.filter(u=>u.application && (!filter||u.application.status===filter))
-      .sort((a,b)=>Number(b.application.status==='pending')-Number(a.application.status==='pending')||a.application.submittedAt.localeCompare(b.application.submittedAt))
+      .sort((a,b)=>Number(b.application.status==='pending')-Number(a.application.status==='pending')||
+        String(a.application.submittedAt||'~').localeCompare(String(b.application.submittedAt||'~')))
   } else rows=users.filter(u=>!filter||(filter==='suspended'?u.suspended:filter==='available'?available.some(v=>v._id===u._id):u.role===filter))
   const term = search.trim().toLowerCase().replace(/^#/,'')
   rows=rows.filter(row=>[row._id,row.fullName,row.email,row.city,row.application?.city,row.application?.skills,row.kindName,row.address,row.ownerName,row.responder,row.phone,row.target,row.actorName,row.label].join(' ').toLowerCase().includes(term))
@@ -165,14 +171,23 @@ export default function DashboardPage({user,t}) {
       <p className="mt-2 text-xs leading-5 text-slate-600">{heat?t('Active cases with coordinates only. Density changes with zoom.','केवल स्थान वाले सक्रिय मामले। ज़ूम के साथ घनत्व बदलता है।'):t('Select a case pin to filter the queue. Only recent volunteer locations appear.','सूची छाँटने के लिए केस चुनें। केवल हाल की लोकेशन दिखती हैं।')}</p>
     </>
   }
+  if(hash==='simulation')return <Suspense fallback={<p>{t('Loading…','लोड हो रहा है…')}</p>}><Simulation t={t}/></Suspense>
+  if(hash==='closures')return <Suspense fallback={<p>{t('Loading…','लोड हो रहा है…')}</p>}><ClosureLab t={t}/></Suspense>
   return <div>
     {emergency&&<>
-      <h1 className="flex items-center gap-3 ui-page-title"><RadioTower className="shrink-0 text-rust"/>{t('Emergency command center','आपातकालीन नियंत्रण केंद्र')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="flex items-center gap-3 ui-page-title"><RadioTower className="shrink-0 text-rust"/>{t('Emergency command center','आपातकालीन नियंत्रण केंद्र')}</h1>
+        <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
+          <Link to="#applications" state={{filter:'pending'}} className="inline-flex min-h-11 items-center gap-2 rounded-xl px-3 hover:bg-white"><ShieldCheck size={17}/>{t('For review','समीक्षा हेतु')} <b className="text-rust">{data?pending.length:'—'}</b></Link>
+          <Link to="#simulation" className="ui-button ui-outline"><PlayCircle size={17}/>{t('Simulation','अभ्यास')}</Link>
+          <Link to="#map" className="ui-button ui-primary"><MapPinned size={17}/>{t('Open live map','लाइव नक्शा खोलें')}</Link>
+        </div>
+      </div>
       <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-slate-200 bg-slate-200 sm:grid-cols-4">
-        {[[open.length,t('Active cases','सक्रिय केस'),Siren,''],[open.filter(r=>priority(r)==='critical').length,t('Critical','अति गंभीर'),Clock3,'critical'],[pending.length,t('For review','समीक्षा हेतु'),ShieldCheck,'applications'],[available.length,t('Available volunteers','उपलब्ध स्वयंसेवक'),UserCheck,'users']].map(([number,title,Icon,key])=>{
+        {[[open.length,t('Active cases','सक्रिय केस'),Siren,''],[open.filter(r=>priority(r)==='critical').length,t('Critical','अति गंभीर'),Clock3,'critical'],[open.filter(unassigned).length,t('Unassigned','बिना आवंटन'),ClipboardList,'unassigned'],[available.length,t('Available volunteers','उपलब्ध स्वयंसेवक'),UserCheck,'users']].map(([number,title,Icon,key])=>{
           const content=<><span className="flex min-h-8 items-center sm:min-h-6 gap-2 text-xs font-bold text-slate-600 sm:text-sm"><Icon className={key==='critical'?'text-red-800':'text-rust'} size={17}/>{title}</span><b className={'mt-1 block text-3xl tabular-nums '+(key==='critical'&&number?'text-red-800':'')}>{data?number:'—'}</b></>
           const style='flex flex-col justify-between gap-1 px-4 py-4 text-left transition-colors hover:bg-orange-50 sm:px-6 '+(key==='critical'&&number?'bg-red-50':'bg-white')
-          return ['applications','users'].includes(key)?<Link key={key} className={style} state={{filter:key==='users'?'available':'pending'}} to={'#'+key}>{content}</Link>:<button key={key} className={style} onClick={()=>{setFilter('active');setLevel(key);setSearch('')}}>{content}</button>
+          return key==='users'?<Link key={key} className={style} state={{filter:'available'}} to={'#'+key}>{content}</Link>:<button key={key} className={style+' aria-pressed:shadow-[inset_0_-3px_var(--color-rust)]'} aria-pressed={filter===(key==='unassigned'?key:'active')&&level===(key==='critical'?key:'')} onClick={()=>{setFilter(key==='unassigned'?key:'active');setLevel(key==='critical'?key:'');setSearch('')}}>{content}</button>
         })}
       </div>
     </>}
@@ -181,6 +196,7 @@ export default function DashboardPage({user,t}) {
         <h2 className="ui-heading">{emergency?t('Emergency queue','आपातकालीन सूची'):tabs[tab][1]} {data && <span className="text-rust">({rows.length})</span>}</h2>
         <button disabled={refreshing} aria-busy={refreshing} onClick={manualRefresh} className="flex min-h-11 items-center gap-2 text-sm font-bold text-slate-600"><RefreshCw size={16}/>{t('Refresh','रीफ़्रेश')} {data?.at.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</button>
       </div>
+      {emergency && <p className="mt-1 text-sm leading-6 text-slate-600">{t('Highest priority first, then longest waiting. Only cases with automatic matching enter dispatch.','पहले अधिक गंभीर मामले, फिर सबसे पुराने अनुरोध। केवल स्वतः मिलान वाले अनुरोधों पर स्वयंसेवक अपने आप चुने जाते हैं।')}</p>}
       <div className="my-4 flex flex-wrap gap-3 max-sm:[&_select]:min-w-0 max-sm:[&_select]:flex-1 max-sm:[&_label]:basis-full">
         <label className="ui-filter flex min-w-0 flex-[1_1_220px] items-center gap-3">
           <Search size={18}/><input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label={t('Search','खोजें')} placeholder={emergency?t('Search ID, name or address','आईडी, नाम या पता खोजें'):t('Search','खोजें')} className="min-w-0 flex-1 outline-none!"/>
@@ -194,6 +210,7 @@ export default function DashboardPage({user,t}) {
       </div>
       {emergency&&data&&<div className="mb-3 flex flex-wrap items-center justify-between">
         <button aria-expanded={mapOpen} onClick={()=>setMapOpen(!mapOpen)} className="flex min-h-11 items-center gap-2 font-extrabold"><RadioTower size={19} className="text-rust"/>{t('Live map','लाइव मानचित्र')}<ChevronDown size={17} className={mapOpen?'rotate-180':''}/></button>
+        <Link className="flex min-h-11 items-center gap-2 text-sm font-bold text-rust" to="#closures"><MapPinned size={17}/>{t('Simulate closure','सड़क बंद करके देखें')}</Link>
         <Link className="flex min-h-11 items-center gap-2 text-sm font-bold text-rust" to="#analytics"><ChartColumn size={17}/>{t('View analytics','विश्लेषण देखें')}</Link>
       </div>}
       <div className={emergency&&mapOpen&&data?'grid items-start gap-5 xl:grid-cols-[1.1fr_1fr]':''}>
@@ -266,16 +283,14 @@ function Record({icon:Icon,title,subtitle,badges,children,drawer,reset,t,message
 
 function Emergency({row,t,busy,save,user,message,setMessage,available,assigned}) {
   const [selection,setSelection]=useState('')
+  const selected=available.find(u=>u._id===selection)
   const [report,setReport]=useState(null)
-  const candidates=recommend(rank(row,available),report||localReport(row.details||'',row.kind))
-  const best=candidates[0]
-  const selected=candidates.find(u=>u._id===selection)
   const next=Object.keys(steps)[Object.keys(steps).indexOf(row.status)+1]
   const id='#'+row._id.slice(0,8)
   const assignTo=volunteer=>save('admin/assign/'+row._id,{volunteerId:volunteer._id},id+' · '+t('Assign to ','कार्य सौंपें ')+volunteer.fullName+'?')
   const change=status=>save('requests/'+user.id+'/'+row._id+'/status',{status},id+' · '+t(...steps[status])+'?')
   return <Record drawer reset={()=>setMessage('')} t={t} message={message} icon={row.kind==='sos'?Siren:RadioTower} title={row.kindName+' · '+id}
-    subtitle={[row.address||'GPS',date(row.createdAt,t)].join(' · ')}
+    subtitle={[row.address||'GPS',date(row.createdAt,t),unassigned(row)&&(row.automatic?t('Auto dispatch','स्वतः आवंटन'):t('Manual review','समीक्षा बाकी'))].filter(Boolean).join(' · ')}
     badges={<>{row.activeVolunteer && tag(row.responder)}{tag(t(...levels[priority(row)]),priority(row))}{tag(row.status==='submitted' ? (row.activeVolunteer?t('Awaiting acceptance','स्वीकृति बाकी'):t('Unassigned','कार्य नहीं सौंपा गया')) : t(...steps[row.status]),row.status)}</>}>
     <div className="space-y-2">
       <b>{row.ownerName}</b>
@@ -302,25 +317,7 @@ function Emergency({row,t,busy,save,user,message,setMessage,available,assigned})
         <p>{assigned?.application?.phone}</p>
         <p>{date(row.assignedAt,t)}</p>
         <button disabled={busy} className="min-h-11 font-bold text-red-800 underline" onClick={()=>save('admin/assign/'+row._id,{volunteerId:null,assignmentId:row.assignmentId},t('Withdraw assignment and return this case to Submitted?','कार्य वापस लेकर अनुरोध फिर से दर्ज करें?'))}>{t('Withdraw assignment','कार्य वापस लें')}</button>
-      </div> : row.status==='submitted' && <div className="grid w-full min-w-0 gap-3">
-        {!selected&&best&&(best.matches.length>0||Number.isFinite(best.km)||best.reviews)&&<div className="min-w-0 rounded-2xl border border-orange-200 bg-paper p-4">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-rust"><UserCheck size={19}/>{t('Suggested volunteer','सुझाया गया स्वयंसेवक')}</div>
-          <strong className="mt-2 block text-lg">{best.fullName}</strong>
-          <p className="my-1 text-sm">{Number.isFinite(best.km)?kmLabel(best.km)+' '+t('straight line','सीधी दूरी'):t('Distance unknown','दूरी अज्ञात')} · {best.reviews?'★ '+(best.reviews.total/best.reviews.count).toFixed(1)+' ('+best.reviews.count+')':t('No ratings yet','रेटिंग बाकी')}</p>
-          <p className="text-sm font-bold">{best.matches.map(s=>t(...skillNames[s])).join(' · ')||t('Check skills manually','कौशल जाँचें')}</p>
-          {best.primary&&<p className="mt-1 text-xs font-semibold text-rust">{best.primaryMatch?t('Primary skill matched','मुख्य कौशल मिला'):t('Verify primary skill','मुख्य कौशल जाँचें')} · {t(...skillNames[best.primary])}</p>}
-          <p className="my-3 text-sm">{t('Confirm the assignment to send this task to the volunteer.','कार्य भेजने के लिए असाइनमेंट की पुष्टि करें।')}</p>
-          <button type="button" disabled={busy} className={button+' w-full'} onClick={()=>assignTo(best)}>{t('Assign to ','कार्य सौंपें ')}{best.fullName}</button>
-        </div>}
-        <label className="min-w-0 font-bold">{t('Available volunteers','उपलब्ध स्वयंसेवक')}
-          <select className="field" value={selected?selection:''} onChange={e=>setSelection(e.target.value)}>
-            <option value="">{candidates.length?t('Choose a volunteer','स्वयंसेवक चुनें'):t('None available','कोई उपलब्ध नहीं')}</option>
-            {candidates.map(u=><option key={u._id} value={u._id}>{u.fullName} · {u.application.city} · {Number.isFinite(u.km)?kmLabel(u.km):t('No distance','दूरी नहीं')}</option>)}
-          </select>
-        </label>
-        {selected && <p>{selected.application.skills} · {selected.application.availability}</p>}
-        {selected && <button disabled={busy} className={button} onClick={()=>assignTo(selected)}>{t('Assign to ','कार्य सौंपें ')}{selected.fullName}</button>}
-      </div>}
+      </div> : row.status==='submitted' && <MatchPanel {...{row,available,report,t,assignTo,busy,selection,setSelection}}/>}
       {!row.activeVolunteer && row.status!=='awaiting' && <button disabled={busy} className={button} onClick={()=>change(next)}>{t('Mark as','स्थिति बदलें')} · {t(...steps[next])}</button>}
       {row.status==='submitted' && <button disabled={busy} className="min-h-11 font-bold text-red-800 underline" onClick={()=>change('cancelled')}>{t('Cancel request','अनुरोध रद्द करें')}</button>}
     </div>}
@@ -338,7 +335,7 @@ function Person({row,t,busy,save,review}) {
     const note=e.currentTarget.elements.note.value.trim()
     if (note) save('admin/users/'+row._id,{action,note,applicationId:app?.id,verified:e.currentTarget.elements.checked?.checked},t(...actions[action])+' · '+row.fullName+'?')
   }
-  return <Record icon={review?BadgeCheck:UsersRound} title={row.fullName} subtitle={review?[app.city,date(app.submittedAt,t)].join(' · '):row.email}
+  return <Record icon={review?BadgeCheck:UsersRound} title={row.fullName} subtitle={review?[app.city,app.submittedAt?date(app.submittedAt,t):t('Date unavailable','तारीख उपलब्ध नहीं')].join(' · '):row.email}
     badges={<>{tag(review?t(...states[app.status]):t(...roles[row.role]),review?app.status:row.role)}{row.suspended && tag(t(...roles.suspended),'suspended')}</>}>
     <div className="space-y-2">
       <b>{row.email}</b>
@@ -358,6 +355,66 @@ function Person({row,t,busy,save,review}) {
         onClick={e=>{const form=e.currentTarget.form; if(form.elements.checked) form.elements.checked.required=key==='approve'}}>{t(...actions[key])}</button>)}</div>
     </form>}
   </Record>
+}
+
+// Mounted only while the admin's case drawer is open.
+function MatchPanel({row,available,report,t,assignTo,busy,selection,setSelection}){
+  const [routes,setRoutes]=useState(null)
+  const [failed,setFailed]=useState(false)
+  const roster=available.map(u=>u._id).sort().join(',')
+  useEffect(()=>{
+    const controller=new AbortController()
+    let timer
+    setRoutes(null)
+    async function refresh(){
+      try {
+        const {data}=await api.get('/auth/admin/matches/'+row._id,{signal:controller.signal,timeout:8000})
+        if(controller.signal.aborted)return
+        setRoutes(new Map(data.routes.map(r=>[r.id,r.road])))
+        setFailed(false)
+      }catch{
+        if(controller.signal.aborted)return
+        setRoutes(new Map())
+        setFailed(true)
+      }
+      timer=setTimeout(refresh,45000)
+    }
+    refresh()
+    return ()=>{controller.abort();clearTimeout(timer)}
+  },[row._id,roster])
+  const candidates=recommend(rank(row,available),report||localReport(row.details||'',row.kind))
+    .map(u=>({...u,road:routes?.get(u._id)})).sort(compareRoadMatches)
+  const best=candidates.find(u=>routes?.has(u._id)&&u.road!==null)
+  const selected=candidates.find(u=>u._id===selection)
+  const label=u=>u.road===null?t('No driving route','सड़क मार्ग नहीं मिला'):
+    u.road?roadLabel(u.road,t):Number.isFinite(u.km)?kmLabel(u.km)+' '+t('straight line','सीधी दूरी'):t('No distance','दूरी नहीं')
+  return <div className="grid w-full min-w-0 gap-3">
+    <p role="status" className="text-sm font-semibold text-slate-600">
+      {!routes?t('Checking driving routes…','सड़क मार्ग जाँच रहे हैं…'):
+        failed?t('Route check unavailable. Verify access manually.','रास्ता जाँच नहीं सके। खुद पुष्टि करें।'):
+        best?.road?t('OSRM driving estimates · No live traffic','OSRM अनुमान · लाइव ट्रैफ़िक शामिल नहीं'):
+        best?t('Road data unavailable. Using straight-line distance.','सड़क की जानकारी नहीं मिली। सीधी दूरी का अनुमान है।'):
+        t('No automatic match. Verify access before assigning manually.','स्वतः मिलान नहीं मिला। कार्य सौंपने से पहले रास्ते की जाँच करें।')}
+    </p>
+        {!selected&&best&&(best.matches.length>0||Number.isFinite(best.km)||best.reviews)&&<div className="min-w-0 rounded-2xl border border-orange-200 bg-paper p-4">
+          <div className="flex items-center gap-2 text-sm font-extrabold text-rust"><UserCheck size={19}/>{t('Suggested volunteer','सुझाया गया स्वयंसेवक')}</div>
+          <strong className="mt-2 block text-lg">{best.fullName}</strong>
+          <p className="my-1 text-sm">{label(best)} · {best.reviews?'★ '+(best.reviews.total/best.reviews.count).toFixed(1)+' ('+best.reviews.count+')':t('No ratings yet','रेटिंग बाकी')}</p>
+          <p className="text-sm font-bold">{best.matches.map(s=>t(...skillNames[s])).join(' · ')||t('Check skills manually','कौशल जाँचें')}</p>
+          {best.primary&&<p className="mt-1 text-xs font-semibold text-rust">{best.primaryMatch?t('Primary skill matched','मुख्य कौशल मिला'):t('Verify primary skill','मुख्य कौशल जाँचें')} · {t(...skillNames[best.primary])}</p>}
+          <p className="my-3 text-sm">{t('Confirm the assignment to send this task to the volunteer.','कार्य भेजने के लिए असाइनमेंट की पुष्टि करें।')}</p>
+          <button type="button" disabled={busy} className={button+' w-full'} onClick={()=>assignTo(best)}>{t('Assign to ','कार्य सौंपें ')}{best.fullName}</button>
+        </div>}
+        <label className="min-w-0 font-bold">{t('Available volunteers','उपलब्ध स्वयंसेवक')}
+          <select className="field" disabled={!routes} value={selected?selection:''} onChange={e=>setSelection(e.target.value)}>
+            <option value="">{candidates.length?t('Choose a volunteer','स्वयंसेवक चुनें'):t('None available','कोई उपलब्ध नहीं')}</option>
+            {candidates.map(u=><option key={u._id} value={u._id}>{u.fullName} · {u.application.city} · {label(u)}</option>)}
+          </select>
+        </label>
+        {selected && !selected.road && <p className="font-bold text-rust">{t('Check the route with this volunteer before assigning.','कार्य सौंपने से पहले स्वयंसेवक से रास्ते की पुष्टि करें।')}</p>}
+        {selected && <p>{selected.application.skills} · {selected.application.availability}</p>}
+        {selected && <button disabled={busy||!routes} className={button} onClick={()=>assignTo(selected)}>{t('Assign to ','कार्य सौंपें ')}{selected.fullName}</button>}
+      </div>
 }
 
 

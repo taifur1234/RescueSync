@@ -82,6 +82,7 @@ export function RequestDialog({user,t,sos,close,onCreated,draft}) {
     event.preventDefault()
     if (busy||voiceBusy||offline) return
     const fields = Object.fromEntries(new FormData(event.currentTarget))
+    if (fields.autoRequested) fields.autoRequested = true
     if (!coords && !fields.address.trim()) return setError('location')
     if (!sos && !fields.details.trim()) return setError('details')
     if (fields.people) fields.people = Number(fields.people)
@@ -145,6 +146,13 @@ export function RequestDialog({user,t,sos,close,onCreated,draft}) {
         <VoiceDetails t={t} sos={sos} onBusy={setVoiceBusy} draft={draft}/>
         {sos&&<label>{t("People affected (optional)","प्रभावित लोग (वैकल्पिक)")}<input type="number" name="people" min="1" max="9999" className="field"/></label>}
         <label>{t('Callback number (optional)','फ़ोन नंबर (वैकल्पिक)')}<input className="field" name="phone" type="tel" defaultValue={user.phone} maxLength={24} pattern={String.raw`(?=(?:\D*\d){7,15}\D*$)\+?[0-9 \(\)\-]+`} title={t('7 to 15 digits','7 से 15 अंक')}/></label>
+        {coords&&<p className="text-xs leading-5 text-slate-600">{t('OSRM receives rounded coordinates for driving estimates. Road conditions may change.','सड़क का समय आँकने के लिए OSRM को स्थान के अनुमानित निर्देशांक भेजे जाते हैं। सड़क की स्थिति बदल सकती है।')}</p>}
+        {!sos && coords && <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <input type="checkbox" name="autoRequested" className="mt-1 size-5 shrink-0 accent-rust"/>
+          <span>{t('Find a volunteer automatically','स्वयंसेवक अपने आप खोजें')}
+            <span className="mt-1 block text-sm font-medium leading-relaxed text-slate-600">{t('Share this request and location with a matched volunteer. Requests are processed by urgency. Leave unchecked for admin review.','चुने गए स्वयंसेवक से अनुरोध और स्थान साझा करें। गंभीर मामलों को प्राथमिकता मिलती है। प्रशासक की समीक्षा के लिए इसे खाली छोड़ें।')}</span>
+          </span>
+        </label>}
         <FileField key={imageKey} label={t('Incident photo (optional)','घटना की फ़ोटो (वैकल्पिक)')} t={t} onChange={setImage}/>
         {image&&<button type="button" className="min-h-11 text-rust" onClick={()=>{setImage(null);setImageKey(n=>n+1)}}>{t('Remove image','फ़ोटो हटाएँ')}</button>}
         {error && <p id="request-error" tabIndex={-1} ref={failure} role="alert" className="text-red-800">{errors[error]}</p>}

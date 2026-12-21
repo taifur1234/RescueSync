@@ -14,9 +14,10 @@ let browser,issues=0
 try{
   browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge'})
   const page=await browser.newPage({serviceWorkers:'block',reducedMotion:'reduce'})
-  page.setDefaultTimeout(8000)
+  page.setDefaultTimeout(dev?25000:8000)
   page.on('pageerror',e=>{console.error(e.message);issues++})
   let role,unavailable=false,expired=false,blockGuides=false
+  page.on('console',msg=>{if(msg.type()==='error'&&!blockGuides&&/\b(Reference|Type|Syntax)Error/.test(msg.text()))console.error(msg.text().slice(0,400))})
   const submissions=[]
   await page.route('**/*',route=>{
     const {origin:host,pathname}=new URL(route.request().url())
@@ -46,7 +47,10 @@ try{
       role=path.split('/')[2]
       await page.goto(origin+path)
       await page.locator('h1').first().waitFor()
-      if(role)await page.locator('.empty-state').first().waitFor()
+      if(role)await page.locator('.empty-state').first().waitFor().catch(async error=>{
+        console.error(path,(await page.locator('body').innerText()).slice(0,500))
+        throw error
+      })
       await audit(width+' '+path)
       await page.keyboard.press('Tab')
       assert(await page.locator('.skip-link').evaluate(el=>el===document.activeElement),'Skip link should be first')
@@ -89,6 +93,24 @@ try{
         await page.keyboard.press('Escape')
         await page.locator('dialog[open]').waitFor({state:'hidden'})
         assert(await sos.evaluate(el=>el===document.activeElement),'Focus should return to SOS')
+        await page.context().grantPermissions(['geolocation'],{origin})
+        await page.context().setGeolocation({latitude:22.71,longitude:75.85})
+        await page.getByRole('button',{name:'Request rescue',exact:true}).click()
+        const form=page.locator('dialog[open] form')
+        const consent=form.locator('[name=autoRequested]')
+        assert.equal(await consent.count(),0)
+        await form.getByText('Use current location',{exact:true}).click()
+        await consent.waitFor()
+        assert.equal(await consent.isChecked(),false)
+        await consent.check()
+        await form.locator('select[name=kind]').selectOption('medical')
+        await form.locator('textarea[name=details]').fill('Injury at the gate')
+        const sent=page.waitForRequest(req=>req.method()==='POST'&&req.url().includes('/requests/'))
+        await form.getByRole('button',{name:'Submit request'}).click()
+        assert.equal((await sent).postDataJSON().autoRequested,true)
+        await form.getByRole('alert').first().waitFor()
+        await page.keyboard.press('Escape')
+        submissions.length=0
         expired=true
         await page.evaluate(()=>window.dispatchEvent(new Event('focus')))
         await page.waitForURL('**/login')

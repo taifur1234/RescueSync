@@ -23,10 +23,19 @@ try{
     if(!pathname.startsWith('/api/'))return route.continue()
     const user=role?{id:'fixture',role,city:'Rajendra Nagar, Indore',fullName:'Aarav Sharma',email:'demo@example.invalid'}:null
     if(pathname.includes('/conditions/'))return route.fulfill({status:503})
+    if(pathname.includes('/admin/matches/'))return route.fulfill({json:{routes:[
+      {id:'v',road:{seconds:370,metres:4200}},{id:'blocked',road:null}
+    ]}})
     if(['/family','/missing','/community'].some(x=>pathname.endsWith(x)))return route.fulfill({json:[]})
     const point={latitude:22.69,longitude:75.84,at:Date.now(),accuracy:8}
     const row={_id:'23310045',kind:'sos',address:'Vijay Nagar, Indore',latitude:22.75,longitude:75.89,status:'submitted',offerUntil:new Date(Date.now()+28000),createdAt:new Date(),assignedAt:new Date(),responder:'Demo Volunteer 5',activeVolunteer:'v',history:[{status:'submitted',at:new Date()}]}
     const users=[{...user,_id:'v',role:'volunteer',fullName:row.responder,application:{status:'approved',city:'Indore'},available:true,createdAt:new Date(),point}]
+    if(role==='admin'){
+      delete row.activeVolunteer
+      delete row.offerUntil
+      delete row.responder
+      users.push({...users[0],_id:'blocked',fullName:'Across river',point:{...point,latitude:22.75,longitude:75.89}})
+    }
     const shelters=[{...point,_id:'demo',name:'Demo Shelter - Vijay Nagar',demo:true,city:'Indore',capacity:100,occupied:45,stock:[],open:true,updatedAt:new Date()}]
     return route.fulfill({json:{user,items:[],requests:[row],tasks:[row],available:true,users,alerts:[],shelters,notices:[],threads:[]}})
   })
@@ -67,6 +76,33 @@ try{
       if(findings.overflow||findings.broken||findings.h<40){console.error(width,path,findings);issues++}
       if(process.argv.includes('--shots')&&[360,1366].includes(width))await page.screenshot({path:'node_modules/.audit/'+width+'-'+i+'.png'})
       if(width===360 && i>=6)await audit(path)
+      if(!quick && i===0){
+        const bridge=page.locator('.dispatch-example button')
+        await bridge.click()
+        assert.equal(await bridge.getAttribute('aria-pressed'),'true')
+        assert.match(await page.locator('.dispatch-example strong').innerText(),/ B/)
+        await bridge.click()
+        assert.match(await page.locator('.dispatch-example strong').innerText(),/ A/)
+      }
+      if(path==='/dashboard/admin'){
+        await page.locator('button').filter({hasText:'23310045'}).first().click()
+        const drawer=page.locator('dialog[open].side-sheet')
+        await drawer.getByText(/≈ 6 .*4\.2/).filter({visible:true}).first().waitFor()
+        assert.equal(await drawer.locator('strong').filter({hasText:'Demo Volunteer 5'}).count(),1)
+        await page.keyboard.press('Escape')
+      }
+      if(!quick && role && !path.includes('#')){
+        if(role==='admin'){
+          await page.locator('#dashboard-content button[aria-pressed]').filter({hasText:/Unassigned|बिना आवंटन/}).click()
+          assert.equal(await page.locator('select').filter({has:page.locator('option[value=unassigned]')}).first().inputValue(),'unassigned')
+        }
+        if(width<1024)await page.getByRole('button',{name:/Open menu|मेन्यू खोलें/}).click()
+        const rail=page.locator(width<1024?'dialog.dashboard-menu[open]':'aside').first()
+        await rail.locator('summary').first().click()
+        await rail.locator('a[href$="#family"]').click()
+        await page.waitForURL('**#family')
+        assert.equal(await page.locator('dialog.dashboard-menu[open]').count(),0)
+      }
     }
     console.log(width,'checked',quick?3:paths.length)
   }

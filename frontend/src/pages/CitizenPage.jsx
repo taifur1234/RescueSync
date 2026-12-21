@@ -66,10 +66,19 @@ export default function CitizenPage({ user, t, saveProfile, quickSOS, closeSOS }
             }}/>
           </div>
         </section>
-        <SafetyBrief t={t} user={user} relief={reliefData}/>
+        <div className="min-w-0 xl:col-span-2 xl:row-start-2 [&>#tracking]:mt-0">
+          <Tracking user={user} t={t} created={created} />
         </div>
-        <Tracking user={user} t={t} created={created} />
+        <div className="min-w-0 xl:col-start-2 xl:row-start-1 [&>*]:h-full">
+          <SafetyBrief t={t} user={user} relief={reliefData}/>
+        </div>
+        </div>
         <VolunteerApplication key={user.application?.status} expand={hash==='#apply'} user={user} t={t}/>
+        <details className="group mt-6 rounded-2xl border border-slate-200 bg-white p-4 sm:p-6">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-extrabold">
+            {t('Profile & emergency contact','प्रोफ़ाइल और आपात संपर्क')}
+            <span className="flex items-center gap-3 text-rust">{progress}% <span aria-hidden="true" className="group-open:rotate-45 text-xl">+</span></span>
+          </summary>
         <div className="mt-6 grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <section className={panel}>
             <div className="flex items-center justify-between gap-2">
@@ -92,6 +101,7 @@ export default function CitizenPage({ user, t, saveProfile, quickSOS, closeSOS }
               : <Link className="mt-2 inline-flex min-h-11 items-center font-extrabold text-rust underline underline-offset-4" to={edit}>{t('Add contact','संपर्क जोड़ें')}</Link>}
           </section>
         </div>
+        </details>
       </>}
     </div>
   )

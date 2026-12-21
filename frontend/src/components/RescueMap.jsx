@@ -19,7 +19,7 @@ export function useExpiry(points) {
   },[expires,revision])
 }
 
-export default function RescueMap({t,points=[],pick,onSelect,large=false,heat=false,weather=false,fitZoom,road,expanded=false}) {
+export default function RescueMap({t,points=[],pick,onSelect,large=false,heat=false,weather=false,fitZoom,road,expanded=false,closures,original}) {
   const box=useRef(null)
   const instance=useRef(null)
   const [loaded,setLoaded]=useState(false)
@@ -67,8 +67,8 @@ export default function RescueMap({t,points=[],pick,onSelect,large=false,heat=fa
     const {L,map,layer}=state
     const list=JSON.parse(payload)
     const path=road?.path||[]
-    state.fit=()=>list.length ? map.fitBounds([...list.map(coords),...path],{padding:[42,42],maxZoom:fitZoom??(weather?8:15),animate:false}):map.setView([22.6,79],4)
-    const keys=list.map(p=>p.id||p.label).sort().join('|')
+    state.fit=()=>list.length ? map.fitBounds([...list.map(coords),...path,...(original?.path||[]),...(large&&closures||[]).map(coords)],{padding:[42,42],maxZoom:fitZoom??(weather?8:15),animate:false}):map.setView([22.6,79],4)
+    const keys=large&&closures?payload+JSON.stringify(closures)+road?.metres:list.map(p=>p.id||p.label).sort().join('|')
     if (state.keys!==keys || state.road!==!!road || (!large && list.some(p=>!map.getBounds().contains(coords(p))))) state.fit()
     state.road=!!road
     state.keys=keys
@@ -83,7 +83,7 @@ export default function RescueMap({t,points=[],pick,onSelect,large=false,heat=fa
       symbol.textContent=point.here?'●':weather?'◎':point.shelter?'⌂':point.volunteer?'✓':'+'
       const marker=L.marker(coords(point),{
         icon:L.divIcon({html:symbol,className:'rescue-marker',iconSize:[44,44],iconAnchor:[22,22]}),
-        title:point.label,zIndexOffset:point.chosen?1000:0, keyboard:true,
+        title:point.label,zIndexOffset:point.chosen?1000:point.volunteer?-100:0, keyboard:true,
       }).addTo(layer)
       const key=point.id||point.label
       const previous=old.get(key)
@@ -98,10 +98,18 @@ export default function RescueMap({t,points=[],pick,onSelect,large=false,heat=fa
       marker.on('click',()=>handlers.current.onSelect?.(point))
       if (point.accuracy && !large) L.circle(coords(point),{radius:point.accuracy,color:'#106659',weight:1,interactive:false}).addTo(layer)
     }
+    if(original && original!==road){
+      L.polyline(original.path,{color:'#4b5563',weight:5,dashArray:'6 7',interactive:false}).addTo(layer)
+    }
+    closures?.forEach((zone,i)=>{
+      L.circle(coords(zone),{radius:zone.radius,color:'#b91c1c',weight:3,fillOpacity:.24,interactive:false}).addTo(layer)
+      L.tooltip({permanent:true,direction:'center',className:'!bg-red-800 !text-white !font-bold !rounded-lg !border-white'})
+        .setLatLng(coords(zone)).setContent('× '+(i+1)).addTo(layer)
+    })
     if(path.length){
       L.polyline(path,{color:'white',weight:9,interactive:false}).addTo(layer)
-      L.polyline(path,{color:'#a13c0a',weight:5,interactive:false}).addTo(layer)
-    }else if (!large && list.length===2) L.polyline(list.map(coords),{color:'#863607',weight:3,dashArray:'5 8',interactive:false}).addTo(layer)
+      L.polyline(path,{color:closures?.length?'#00665b':'#a13c0a',weight:5,interactive:false}).addTo(layer)
+    }else if (!large && !closures?.length && list.length===2) L.polyline(list.map(coords),{color:'#863607',weight:3,dashArray:'5 8',interactive:false}).addTo(layer)
     if(!moving.length)return
     const start=performance.now()
     let frame
@@ -112,7 +120,7 @@ export default function RescueMap({t,points=[],pick,onSelect,large=false,heat=fa
     }
     move()
     return ()=>cancelAnimationFrame(frame)
-  },[loaded,payload,large,heat,weather,fitZoom,road])
+  },[loaded,payload,large,heat,weather,fitZoom,road,original,closures])
   return <div className="relative isolate my-3 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 text-ink">
     <div role="region" aria-label={t('Interactive rescue map','बचाव मानचित्र')} ref={box} className={expanded?'h-[65dvh]':large?'h-80 sm:h-96':'h-60'}/>
     <div className="absolute top-3 right-3 z-[1000] grid divide-y divide-slate-200 rounded-xl bg-white shadow-md">
@@ -128,7 +136,8 @@ export function CaseMap({t,row,point}){
   const live=located(row?.requesterPoint)
   const target=live?row.requesterPoint:row
   const pair=located(target)&&located(point)
-  const {enabled,toggle,road,error,updating}=useRoad(point,target)
+  const closures=row?.closures
+  const {enabled,toggle,road,error,updating}=useRoad(point,target,closures)
   const dialog=useRef(null)
   const [expanded,setExpanded]=useState(false)
   const markers=[]
@@ -147,7 +156,7 @@ export function CaseMap({t,row,point}){
     </div>
     {road&&<strong className="text-orange-200">{t('ETA','समय')} ~{road.minutes} {t('min','मिनट')}</strong>}
   </div>
-  const steps=road&&<details className="border-t border-slate-200 text-sm">
+  const steps=!!road?.steps.length&&<details className="border-t border-slate-200 text-sm">
     <summary className="cursor-pointer py-3 font-bold">{t('Driving directions','रास्ते के निर्देश')} · OSRM</summary>
     <ol className="max-h-56 overflow-auto">{road.steps.map((s,i)=><li key={i} className="flex items-center gap-2 border-t border-slate-100 py-2">
       <Navigation size={15} className="shrink-0 text-rust"/><span className="flex-1 capitalize">{s.maneuver.type} {s.maneuver.modifier} {s.name}</span>
@@ -156,7 +165,8 @@ export function CaseMap({t,row,point}){
   return <div className="mt-4 min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white text-ink">
     <div className="bg-ink px-4 py-3 text-white">{summary}</div>
     <div className="px-3">
-      <RescueMap t={t} points={markers} road={road}/>
+      <RescueMap t={t} points={markers} road={road} closures={closures}/>
+      {!!closures?.length&&<p className="mb-2 text-sm font-bold text-rust">{t('Dispatch closures active. Check the route before travel.','सड़क बंदी सक्रिय है। निकलने से पहले रास्ता जाँचें।')}</p>}
       <div className="space-y-1 text-xs font-bold leading-5">
         {markers.map(m=><p key={m.label} className={m.volunteer?'text-emerald-800':'text-rust'}>
           {m.volunteer?'✓ ':'+ '}{m.label}{m.demo?' · Demo':''}
@@ -168,14 +178,14 @@ export function CaseMap({t,row,point}){
         {pair&&<button type="button" className="flex min-h-11 items-center gap-2" aria-pressed={enabled} onClick={toggle}><Route size={17}/>{enabled?t('Stop route','मार्ग बंद करें'):t('Road route & ETA','मार्ग और समय')}</button>}
         <button type="button" className="flex min-h-11 items-center gap-2" onClick={()=>{setExpanded(true);dialog.current.showModal()}}><Expand size={16}/>{t('Full screen','पूरा मानचित्र')}</button>
       </div>
-      {pair&&<p className="pb-3 text-xs leading-5 text-slate-600" role="status">{updating?t('Updating route…','मार्ग अपडेट हो रहा है…'):error?t('Road route unavailable. Showing straight line.','मार्ग उपलब्ध नहीं। सीधी दूरी दिखाई गई है।'):enabled?t('OSRM estimate · No traffic data','OSRM अनुमान · ट्रैफ़िक शामिल नहीं'):t('Road routing shares both pins with OSRM.','मार्ग के लिए दोनों स्थान OSRM से साझा होंगे।')}</p>}
+      {pair&&<p className="pb-3 text-xs leading-5 text-slate-600" role="status">{updating?t('Updating route…','मार्ग अपडेट हो रहा है…'):error?t('No route verified. Check road access with the coordinator.','मार्ग की पुष्टि नहीं हुई। समन्वयक से रास्ता जाँचें।'):enabled?t('OSRM estimate · No traffic data','OSRM अनुमान · ट्रैफ़िक शामिल नहीं'):t('Road routing shares both pins with OSRM.','मार्ग के लिए दोनों स्थान OSRM से साझा होंगे।')}</p>}
       {steps}
     </div>
     <dialog ref={dialog} aria-label={t('Route map','मार्ग मानचित्र')} onClose={()=>setExpanded(false)} className="m-0 h-dvh max-h-none w-screen max-w-none bg-canvas p-4 text-ink">
       <div className="flex items-center justify-between gap-2 rounded-xl bg-ink px-4 text-white"><div className="flex-1">{summary}</div>
         <button className="grid size-12 place-items-center" aria-label={t('Close map','मानचित्र बंद करें')} onClick={()=>dialog.current.close()}><X/></button>
       </div>
-      {expanded&&<RescueMap t={t} points={markers} road={road} expanded/>}
+      {expanded&&<RescueMap t={t} points={markers} road={road} closures={closures} expanded/>}
       {steps}
     </dialog>
   </div>

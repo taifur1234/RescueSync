@@ -28,7 +28,9 @@ test('shows the shared footer only outside login and signup', async t => {
   for (const route of ['/login', '/signup', '/login/', '/signup?lang=hi']) {
     assert.doesNotMatch(await render(route), /<header|<footer/)
   }
-  assert.match(await render('/'), /When disaster hits/)
+  const home = await render('/')
+  assert.match(home, /Every call matters\..*Teams are limited\./)
+  assert.match(home, /Who can reach them first\?/)
   assert.match(await render('/about'), /About RescueSync/)
   assert.match(await render('/contact'), /Contact us/)
   assert.match(await render('/login'), /Welcome back/)

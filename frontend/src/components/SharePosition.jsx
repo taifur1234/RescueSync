@@ -68,6 +68,7 @@ export default function SharePosition({user,t,task,available,citizen=false}) {
         <p className="mt-1 text-sm text-slate-600">{citizen?t('Share your movement with the assigned volunteer and admin while this view is open.','इस पेज पर अपना स्थान स्वयंसेवक और एडमिन से साझा करें।'):!allowed?t('Go available or accept a task to share your GPS.','GPS साझा करने के लिए उपलब्ध हों या कार्य स्वीकार करें।'):assignmentId?
           t('Share with admins and this requester while this task is open.','इस कार्य के लिए प्रशासक और अनुरोधकर्ता के साथ साझा करें।'):
           t('Share with admins and, after acceptance, the requester. Keep this tab open for automatic updates.','एडमिन और कार्य स्वीकारने के बाद अनुरोधकर्ता के साथ साझा करें। यह टैब खुला रखें।')}</p>
+        {!citizen&&allowed&&<p className="mt-1 text-xs leading-5 text-slate-600">{t('OSRM receives rounded coordinates for driving estimates.','सड़क का समय आँकने के लिए OSRM को स्थान के अनुमानित निर्देशांक भेजे जाते हैं।')}</p>}
         {error && <p role="alert" className="text-sm text-red-800">{sharing?t('Retrying GPS…','GPS पुनः खोज रहे हैं…'):t('Sharing stopped. Check GPS permission and connection.','साझा करना रुका। GPS अनुमति और कनेक्शन जाँचें।')}</p>}
       </div>
       <button disabled={!allowed} onClick={()=>{setPoint(null);setError(false);setSharing(!sharing)}} className="ui-button ui-primary">{sharing?t('Stop sharing','साझा करना बंद करें'):t('Share GPS','GPS साझा करें')}</button>

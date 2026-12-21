@@ -4,7 +4,7 @@ import {Link,useLocation} from 'react-router-dom'
 import {Activity,BadgeCheck,BookOpen,ChartColumn,ChevronRight,ClipboardList,CloudSun,Globe2,HeartHandshake,LayoutDashboard,LogOut,Mail,Menu,PackageOpen,PanelLeft,RadioTower,Siren,Tent,UserRound,UsersRound,X} from 'lucide-react'
 import LiveHub from './live.jsx'
 import mark from '../assets/mark.svg'
-import {Grid2X2,MapPinned} from 'lucide-react'
+import {Grid2X2,MapPinned,ChevronDown,ShieldCheck,Settings2,Construction,PlayCircle} from 'lucide-react'
 
 export default function DashboardShell({user,t,hi,setHi,logout,children}){
   const [small,collapse]=useState(false)
@@ -15,28 +15,34 @@ export default function DashboardShell({user,t,hi,setHi,logout,children}){
   const admin=user.role==='admin', volunteer=user.role==='volunteer'
   const role=admin?t('Admin','प्रशासक'):volunteer?t('Volunteer','स्वयंसेवक'):t('Citizen','नागरिक')
   const groups=[
-    [t('Workspace','कार्यस्थल'),admin?[
+    [admin?t('Rescue operations','बचाव संचालन'):volunteer?t('Field operations','बचाव कार्य'):t('Emergency help','आपात सहायता'),admin?[
       ['emergencies',RadioTower,t('Emergencies','आपातकाल')],
+      ['map',MapPinned,t('Live map','लाइव नक्शा')],
+      ['simulation',PlayCircle,t('Rescue simulation','बचाव अभ्यास')],
+      ['closures',Construction,t('Road closures','सड़क बंदी')],
       ['analytics',ChartColumn,t('Analytics','विश्लेषण')],
-      ['applications',BadgeCheck,t('Verification','सत्यापन')],
-      ['users',UsersRound,t('Users','उपयोगकर्ता')],
-      ['contacts',Mail,t('Inbox','संदेश')],
       ['activity',Activity,t('Activity','गतिविधि')]
     ]:[
       ...(volunteer?[['',ClipboardList,t('Tasks','कार्य')]]:[]),
       [volunteer?'personal':'',LayoutDashboard,volunteer?t('Personal','निजी'):t('Overview','सारांश')],
       ['tracking',Activity,t('My requests','मेरे अनुरोध')],
-      ['sos',Siren,t('Emergency SOS','आपातकालीन SOS')],
-      ...(!volunteer?[['apply',HeartHandshake,t('Volunteer','स्वयंसेवा')]]:[])
+      ['sos',Siren,t('Emergency SOS','आपातकालीन SOS')]
     ]],
-    [t('Safety network','सुरक्षा नेटवर्क'),[
-      ['family',UsersRound,t('Family','परिवार')],
-      ['weather',CloudSun,t('Weather','मौसम')],
-      ['relief',Tent,t('Relief','राहत')],
+    [t('Community & safety','समुदाय और सुरक्षा'),[
+      ['family',UsersRound,t('Family & missing','परिवार व गुमशुदा')],
+      ['weather',CloudSun,t('Weather & quakes','मौसम व भूकंप')],
+      ['relief',Tent,t('Shelters & relief','आश्रय व राहत')],
       ['community',PackageOpen,t('Community','समुदाय')],
       ['guides',BookOpen,t('AI & guides','AI व गाइड')]
-    ]],
-    [t('Settings','सेटिंग्स'),[['profile',UserRound,admin?t('Account','खाता'):t('My profile','मेरी प्रोफ़ाइल')]]]
+    ],ShieldCheck],
+    ...(admin?[[t('Management','प्रबंधन'),[
+      ['applications',BadgeCheck,t('Verification','सत्यापन')],
+      ['users',UsersRound,t('Users','उपयोगकर्ता')],
+      ['contacts',Mail,t('Inbox','संदेश')]
+    ],Settings2]]:[]),
+    [t('Account','खाता'),[
+      ...(!admin&&!volunteer?[['apply',HeartHandshake,t('Volunteer','स्वयंसेवा')]]:[]),
+      ['profile',UserRound,admin?t('Settings','सेटिंग्स'):t('My profile','मेरी प्रोफ़ाइल')]]]
   ]
   const all=groups.flatMap(g=>g[1])
   const current=all.find(([key])=>key===(hash==='#missing'?'family':hash.slice(1)))||all[0]
@@ -51,7 +57,7 @@ export default function DashboardShell({user,t,hi,setHi,logout,children}){
     ['tracking',t('Track','स्थिति')],['sos','SOS'],
     volunteer?['relief',t('Relief','राहत')]:['family',t('Family','परिवार')]
   ]
-  const selected=hash==='#map'&&admin?'map':current[0]
+  const selected=current[0]
   const activeSlot=shortcuts.findIndex(([key])=>key===selected)
   function rail(compact,mobile){
     return <div className="flex h-full flex-col bg-white">
@@ -60,14 +66,25 @@ export default function DashboardShell({user,t,hi,setHi,logout,children}){
         {mobile&&<button aria-label={t('Close menu','मेन्यू बंद करें')} onClick={close} className="grid size-11 place-items-center"><X/></button>}
       </div>
       <nav aria-label={t('Dashboard','डैशबोर्ड')} className="flex-1 overflow-y-auto px-3 pb-4 text-sm font-bold text-slate-600">
-        {groups.map(([title,links])=><div key={title} className="mt-5 space-y-1">
-          {!compact&&<p className="mb-2 px-3 text-[11px] font-extrabold uppercase tracking-widest text-slate-500">{title}</p>}
-          {links.map(([key,Icon,label])=><Link key={key} aria-label={label} title={label} aria-current={key===current[0]?'page':undefined}
+        {groups.map(([title,links,GroupIcon],index)=>{
+          const active=links.some(([key])=>key===current[0])
+          const items=links.map(([key,Icon,label])=><Link key={key} aria-label={label} title={label} aria-current={key===current[0]?'page':undefined}
             onClick={close} to={key==='guides'?'/guides':base+(key?'#'+key:'')}
-            className={'flex min-h-11 items-center gap-3 rounded-xl px-3 transition-colors hover:bg-orange-50 aria-[current]:bg-paper aria-[current]:text-rust '+(compact?'justify-center ':'')+(key==='sos'?'text-red-800':'')}>
+            className={'flex min-h-11 items-center gap-3 rounded-xl px-3 transition-colors hover:bg-orange-50 aria-[current]:bg-paper aria-[current]:text-rust aria-[current]:shadow-[inset_3px_0_var(--color-rust)] '+(compact?'justify-center ':'')+(key==='sos'?'text-red-800':'')}>
             <Icon size={19}/>{!compact&&label}
-          </Link>)}
-        </div>)}
+          </Link>)
+          if(GroupIcon&&!compact)return <details key={index} open={active} className="group mt-3 border-t border-slate-200 pt-2">
+            <summary className="flex min-h-12 cursor-pointer list-none items-center gap-2 rounded-xl px-2 text-ink hover:bg-paper [&::-webkit-details-marker]:hidden">
+              <GroupIcon className="shrink-0 text-rust" size={18}/>{title}
+              <ChevronDown className="ml-auto shrink-0 motion-safe:transition-transform group-open:rotate-180" size={16}/>
+            </summary>
+            <div className="mt-1 space-y-1">{items}</div>
+          </details>
+          return <div key={index} className={'space-y-1 '+(index?'mt-3 border-t border-slate-200 pt-3':'mt-5')}>
+            {!compact&&<p className="mb-2 px-3 text-xs font-bold text-slate-500">{title}</p>}
+            {items}
+          </div>
+        })}
       </nav>
       <button onClick={()=>{close();logout()}} title={t('Log out','लॉग आउट')} aria-label={t('Log out','लॉग आउट')} className="flex min-h-16 items-center gap-3 border-t border-slate-200 px-6 text-sm font-bold hover:text-rust"><LogOut size={19}/>{!compact&&t('Log out','लॉग आउट')}</button>
     </div>

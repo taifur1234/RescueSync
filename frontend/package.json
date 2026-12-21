@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "test:a11y": "node scripts/accessibility.mjs",
     "test:layout": "node scripts/layout-audit.mjs",
+    "test:simulation": "node scripts/simulation-audit.mjs",
     "test:dev": "node scripts/accessibility.mjs --dev",
     "test:perf": "node scripts/performance.mjs",
     "test": "node --test"

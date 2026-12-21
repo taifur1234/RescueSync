@@ -9,6 +9,8 @@ import { relief,publish,withdraw,saveShelter } from '../controllers/relief.contr
 import { chat, inbox, markRead } from '../controllers/chat.controller.js'
 import { location, shareRequester } from '../controllers/location.controller.js'
 import { availability, tasks, assign, progress } from '../controllers/tasks.controller.js'
+import {matchRoutes} from '../services/dispatch.js'
+import {getClosures,setClosures} from '../services/closures.js'
 import { apply, directory, manage, prioritize } from '../controllers/admin.controller.js'
 import { createRequest, listRequests, changeStatus } from '../controllers/rescue.controller.js'
 import { Router, raw } from 'express'
@@ -81,6 +83,9 @@ router.post('/tasks/:account/availability', loadSession, volunteer, account, ava
 router.post('/tasks/:account/location', loadSession, volunteer, account, location)
 router.post('/tasks/:account/:id', loadSession, volunteer, account, progress)
 router.post('/admin/assign/:id', loadSession, admin, assign)
+router.get('/admin/matches/:id', loadSession, admin, matchRoutes)
+router.get('/admin/closures',loadSession,admin,getClosures)
+router.post('/admin/closures',loadSession,admin,setClosures)
 router.get('/inbox/:account',loadSession,readers,account,inbox)
 router.post('/inbox/:account',loadSession,readers,account,markRead)
 const chatPath='/chat/:account/:id/:assignment'

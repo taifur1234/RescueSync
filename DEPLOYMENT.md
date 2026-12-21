@@ -43,3 +43,33 @@ If your actual Netlify host differs, update `CLIENT_ORIGIN` in `render.yaml` to 
 - Use separate browser profiles for citizen, volunteer and admin. Check WebSocket connection, chat, GPS permissions and live updates with a test SOS. Use the [demo guide](PHASE-13.md).
 - The HTTPS API stays on the Netlify origin. Socket.IO connects directly to Render using a short-lived, single-use ticket. Keep one Render instance for the in-memory ticket and GPS stores.
 - Check the [Render Free limits](https://render.com/docs/free) and [Netlify usage](https://www.netlify.com/pricing/). A sleeping backend can take longer to wake than a [Netlify proxy request](https://docs.netlify.com/manage/routing/redirects/rewrites-proxies/) allows. Open Render readiness before presenting. A free instance is for demonstration, with no guarantee of emergency availability.
+
+## Road matching for the hackathon
+
+The backend uses the [OSRM driving table](https://project-osrm.org/docs/v5.24.0/api/#table-service) at `https://router.project-osrm.org` by default. No API key is required. For a private OSRM instance, set `OSRM_URL` on Render and `VITE_OSRM_URL` on Netlify to the same HTTPS base URL and rebuild. Use synthetic locations for public demonstrations. Routing sends coordinates rounded to four decimal places to the provider. Treat these as sensitive location data.
+
+The server batches up to 48 origins and 48 destinations per lookup and reuses estimates for 45 seconds. A missing route or a road snap over 500 m excludes that pair from automatic assignment. When road data is unavailable, including service outages and overflow pairs, matching can fall back to straight-line distance. The dashboard labels that fallback. Assignment estimates exclude live traffic and temporary closures. Confirm road safety with responders.
+
+Run `node --test backend/tests/priority.test.js` from the repository root for offline dispatch checks.
+
+## Dynamic replanning
+
+Admin → Road closures opens a private preview. For an isolated demonstration, use a test database. **Apply to dispatch** replaces all active zones on the server for every automatic case, including real accounts. Only publish verified closures. **Reset** resets the preview. **Clear active closures** removes the server override. Up to three zones are shared by one backend process for 15 minutes or until restart. External map apps do not receive these restrictions.
+
+Dispatch can move an unaccepted automatic offer when a route is blocked or a critical case needs the responder. It tries available volunteers first. Displaced cases return to the queue. Existing manual assignments and accepted tasks stay assigned. The release and new offer are separate conditional database writes. If interrupted, unassigned cases are reconsidered on the next dispatch pass. Monitor unassigned cases and verify access manually if routing fails.
+
+Run `node --test backend/tests/replan.test.js` to exercise these transitions with synthetic storage. From `frontend`, run `npm run build` and then `node scripts/closure-audit.mjs` for isolated UI checks. The optional `--live` flag sends public sample coordinates to OSRM while keeping dispatch changes simulated.
+
+## Ten-incident demonstration
+
+Sign in as an admin and open **Rescue simulation**. The drill runs in the browser with a schematic Indore road network, fictional travel and service times, and three cross-trained teams. All teams can respond, with a preference for a matching specialty. No simulated assignment, alert or closure is sent to the server.
+
+1. Start at 1×. One second represents one simulated minute. Nine reports are initially active.
+2. Select **Critical report** to pause at minute 1. Team C's pending offer moves from Palasia to the tenth incident in Khajrana.
+3. Select **Road closes** to see Team A's route change from three to seven minutes. The western road reopens at minute 18.
+4. Resume at 4×, or use **Results** to jump to minute 50. Compare the unserved count at different times by dragging the slider. A reported incident counts as unserved until the first arrival. Average response includes waiting and the two-minute offer period, and excludes incidents still awaiting arrival.
+
+5. Switch between **Fixed plan** and **RescueSync** at minute 1 to show how Team C handles the new fire. Each fixed team works its own specialty queue in report order, with incident number breaking ties. Both plans use the same roads and detour.
+6. Select **Results**, then **Compare plans**. At minute 50 the fixed team is still travelling to Rau. Compare arrival counts alongside response averages because those averages cover different sets of incidents.
+
+Run `npm run build` followed by `npm run test:simulation` from `frontend` to test the demo with a local admin fixture.

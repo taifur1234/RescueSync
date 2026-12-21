@@ -111,15 +111,15 @@ export default function VolunteerTasks({user,t}) {
             <div key={label} className="text-center text-xs font-bold text-slate-600"><Icon size={19} className="mx-auto text-rust"/><b className="my-1 block text-xl text-ink">{data?value:'—'}</b>{label}</div>)}
         </section>
       </div>
-      <section className={panel+' xl:col-span-2'}>
-        <h2 className={heading}><History className="shrink-0 text-rust" size={22}/>{t('Completed','पूर्ण कार्य')} <span className="ml-auto text-rust">{data?completed.length:'—'}</span></h2>
+      <details className={panel+' group xl:col-span-2'}>
+        <summary className={heading+' min-h-11 cursor-pointer list-none [&::-webkit-details-marker]:hidden'}><History className="shrink-0 text-rust" size={22}/>{t('Completed','पूर्ण कार्य')} <span className="ml-auto text-rust">{data?completed.length:'—'}</span><span aria-hidden="true" className="text-xl group-open:rotate-45">+</span></summary>
         {!!rated.length&&<p className="mt-4 rounded-xl bg-paper p-4 font-bold text-rust">★ {(rated.reduce((sum,r)=>sum+r.feedback.rating,0)/rated.length).toFixed(1)} / 5 · {rated.length} {t('ratings','रेटिंग')}</p>}
         {data && completed.length===0 && <p className="mt-5 text-slate-600">{t('Resolved tasks will appear here.','पूरे हुए कार्य यहाँ दिखेंगे।')}</p>}
         <ul className="mt-4 max-h-96 divide-y divide-slate-200 overflow-y-auto">{completed.map(r=><li key={r._id} className="flex items-center gap-3 py-4">
           <Check className="size-8 shrink-0 rounded-full bg-paper p-2 text-rust"/>
           <div><b>{kindLabel(r.kind,t)} · #{r._id.slice(0,8)}</b><p className="text-sm text-slate-600">{date(r.updatedAt,t)}</p>{r.feedback?.rating&&<p className="text-sm text-rust wrap-anywhere">★ {r.feedback.rating} · {r.feedback.comment}</p>}</div>
         </li>)}</ul>
-      </section>
+      </details>
     </div>
   </>
 }
@@ -138,6 +138,7 @@ function Task({row,t,busy,update,pending}) {
     {row.people && <p className="mt-3 flex gap-2"><UsersRound size={20}/>{t('People affected','प्रभावित लोग')} · {row.people}</p>}
     <p className="mt-3 whitespace-pre-wrap">{row.details}</p>
     {!pending&&row.hasImage&&<Media path={'incident/'+row._id} t={t}/>}
+    {!!row.closures?.length&&<p className="mt-3 text-sm font-bold text-rust">{t('Road closures active. External maps may omit them. Check the in-app route and confirm access.','सड़क बंदी सक्रिय है। बाहरी नक्शे पर यह छूट सकती है। ऐप का रास्ता देखें और पुष्टि करें।')}</p>}
     {row.status==='awaiting'?<p className="mt-4 rounded-xl bg-paper p-4 font-bold text-rust">{t('Waiting for the requester to confirm completion.','अनुरोधकर्ता की पुष्टि बाकी है।')}</p>:pending ? <>
       <p className="mt-5 rounded-xl bg-slate-100 p-4 text-sm">{t('Accept only if the task fits your training and you can respond.','अपनी योग्यता और उपलब्धता के अनुसार ही कार्य स्वीकार करें।')}</p>
       <div className="mt-5 flex flex-wrap gap-3">

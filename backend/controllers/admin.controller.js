@@ -82,6 +82,7 @@ export async function prioritize(req,res) {
   },{$set:{priority},$push:{changes:{actor:req.user.id,action:priority,at:new Date()}}})
   if (!result.modifiedCount) return res.sendStatus(409)
   void notifyCase(req,'priority')
+  req.app?.get('dispatch')?.()
   res.sendStatus(204)
 }
 

@@ -9,12 +9,15 @@ const schema = new mongoose.Schema({
   confirmedAt:Date,feedback:{rating:Number,comment:String,at:Date},
   priority: String,
   activeVolunteer: String,
-  automatic:Boolean, demoRun:Boolean, escalated:Boolean, offerUntil:Date,
+  automatic:Boolean, autoRequested:Boolean, demoRun:Boolean, escalated:Boolean, offerUntil:Date,
   tried:{type:[String],default:undefined,select:false},
   completedBy: String,
   messages: { type:[{_id:false,key:String,sender:String,text:String,at:Date}],select:false },
   assignmentId: String,
   assignedAt: Date,
+  dispatchEstimate: {type:new mongoose.Schema({
+    mode:{type:String,enum:['road','straight']},metres:Number,seconds:Number,detour:Boolean
+  },{_id:false})},
   responder: String,
   changes: [{ _id:false, actor:String, action:String, at:Date }],
   address: String,

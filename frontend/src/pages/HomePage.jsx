@@ -68,6 +68,53 @@ function Impact({t}){
   </section>
 }
 
+function DispatchExample({t}){
+  const [closed,setClosed]=useState(false)
+  return <section data-reveal className="dispatch-example border-b border-slate-200">
+    <div className="wrap section grid items-center gap-8 lg:grid-cols-[.85fr_1.15fr] lg:gap-16">
+      <div>
+        <h2 className="title">{t('Who can reach them first?','सबसे पहले कौन पहुँच सकता है?')}</h2>
+        <p className="mt-5 leading-7 text-slate-700">{t('Three people are stranded by floodwater. Two trained teams are free. The closest team is across the river.','बाढ़ में तीन लोग फँसे हैं। दो प्रशिक्षित दल उपलब्ध हैं। सबसे नज़दीकी दल नदी के उस पार है।')}</p>
+        <button aria-pressed={closed} onClick={()=>setClosed(!closed)} className="mt-6 inline-flex min-h-12 items-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-extrabold hover:border-rust">
+          <span aria-hidden="true" className="bridge-toggle"/>{t('Bridge closed','पुल बंद है')}
+        </button>
+        <p aria-live="polite" className="mt-5 border-l-[3px] border-rust pl-4 leading-7">
+          <strong className="block">{closed?t('Send Team B','दल B को भेजें'):t('Send Team A','दल A को भेजें')}</strong>
+          {closed?t('Team B has a clear route on this side of the river. The coordinator can reassign the case.','दल B इसी किनारे से पहुँच सकता है। समन्वयक यह काम दूसरे दल को सौंप सकता है।'):t('The bridge is open. Team A has the shorter route to the stranded group.','पुल खुला है। दल A का रास्ता छोटा है।')}
+        </p>
+      </div>
+      <figure className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+        <svg viewBox="0 0 480 284" className="w-full" aria-hidden="true">
+          <defs>
+            <pattern id="blocks" width="81" height="65" patternUnits="userSpaceOnUse" patternTransform="rotate(-16)">
+              <rect width="81" height="65" fill="#f9f8f4"/>
+              <path fill="#ebe8e0" d="M3 3h49v36H3zM56 3h22v36H56zM3 43h75v19H3z"/>
+            </pattern>
+          </defs>
+          <rect width="480" height="284" fill="url(#blocks)"/>
+          <path d="M-16 46L244 245L480 173M114 -20L218 310M-10 244L401 -10" fill="none" stroke="#fff" strokeWidth="10"/>
+          <path d="M194 -20C175 65 307 139 222 300" fill="none" stroke="#a2cfd8" strokeWidth="41"/>
+          <path d="M194 -20C175 65 307 139 222 300" fill="none" stroke="#d8edf1" strokeWidth="2" strokeDasharray="7 9"/>
+          <path d="M66 210L102 154L158 170L185 102L328 102L372 76M328 102L381 136L347 199L412 227" fill="none" stroke="white" strokeWidth="14" strokeLinejoin="round"/>
+          <path d="M185 102H295" stroke="#686f75" strokeWidth="15"/>
+          <path d="M185 102H295" stroke="white" strokeWidth="11"/>
+          <g fill="none" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M158 170L185 102L328 102L372 76" stroke={closed?'#797b82':'#b8390a'} strokeDasharray={closed?'4 9':undefined}/>
+            <path d="M412 227L347 199L381 136L328 102L372 76" stroke={closed?'#b8390a':'#797b82'} strokeDasharray={closed?undefined:'4 9'}/>
+          </g>
+          {closed&&<g transform="translate(229 102)"><circle r="16" fill="#9f1d1d"/><path d="M-6 -6L6 6M6 -6L-6 6" stroke="white" strokeWidth="3"/></g>}
+          {[[158,170,'A',!closed],[412,227,'B',closed],[372,76,'SOS',true]].map(([x,y,label,on])=>
+            <g key={label} transform={'translate('+x+' '+y+')'}>
+              <circle r={label==='SOS'?25:19} fill={on?'#a72f08':'#303940'} stroke="white" strokeWidth="3"/>
+              <text textAnchor="middle" y="5" fill="white" fontSize="16" fontWeight="800">{label}</text>
+            </g>)}
+        </svg>
+        <figcaption className="flex items-start gap-3 px-5 py-4 text-sm text-slate-600"><RadioTower className="shrink-0 text-rust" size={18}/>{t('Illustrative routes only. A coordinator checks road access and makes the final call.','यह केवल उदाहरण है। समन्वयक रास्ते की जाँच करके अंतिम निर्णय लेता है।')}</figcaption>
+      </figure>
+    </div>
+  </section>
+}
+
 function Journey({t}){
   const [role,setRole]=useState(0)
   const {group,track}=useSelectionTrack(role)
@@ -179,8 +226,8 @@ export default function HomePage({t,user}){
     <section className="mission-hero">
       <img src={rescue} fetchPriority="high" className="mission-photo" alt={t('Rescue crew approaching a flooded village by boat','बाढ़ग्रस्त गाँव की ओर नाव में जाते बचावकर्मी')}/>
       <div className="wrap mission-copy">
-        <h1>{t('When disaster hits,','आपदा की घड़ी में,')}<br/>{t('we act together.','हम साथ हैं।')}</h1>
-        <p className="mt-6 max-w-[32rem] text-base font-medium leading-relaxed text-white/95 sm:text-lg lg:text-xl">{t('Request rescue, track help on the way, or join local volunteers delivering relief to families in need.','बचाव का अनुरोध करें, मदद की स्थिति देखें या परिवारों तक राहत पहुँचाने के लिए स्वयंसेवक बनें।')}</p>
+        <h1>{t('Every call matters.','हर पुकार ज़रूरी है।')}<br/>{t('Teams are limited.','बचाव दल सीमित हैं।')}</h1>
+        <p className="mt-6 max-w-[32rem] text-base font-medium leading-relaxed text-white/95 sm:text-lg lg:text-xl">{t('RescueSync helps coordinators assess urgency, find nearby trained volunteers and track each rescue as conditions change.','RescueSync की मदद से समन्वयक खतरे की गंभीरता समझते हैं, नज़दीकी प्रशिक्षित स्वयंसेवक खोजते हैं और हर बचाव की प्रगति देखते हैं।')}</p>
         <div className="mt-8 flex flex-wrap gap-3 max-[520px]:flex-col">
           <Link className="action action-bright" to={destination(user,'sos')}><Siren size={21}/>{user?.role==='admin'?t('Open dashboard','डैशबोर्ड खोलें'):t('Request rescue','बचाव अनुरोध करें')}</Link>
           <Link className="action border border-white/75 bg-black/15 hover:bg-white hover:text-ink" to={user?.role==='admin'?'#roles':volunteer}>{user?.role==='volunteer'?t('My tasks','मेरे कार्य'):user?.role==='admin'?t('Volunteer roles','स्वयंसेवा'):t('Become a volunteer','स्वयंसेवक बनें')}<ArrowUpRight size={19}/></Link>
@@ -192,6 +239,7 @@ export default function HomePage({t,user}){
       </div>
     </section>
     <Impact t={t}/>
+    <DispatchExample t={t}/>
     <Journey t={t}/>
     <MapPreview t={t} user={user}/>
     <section data-reveal id="roles" className="wrap section grid items-center gap-9 lg:grid-cols-2 lg:gap-16">

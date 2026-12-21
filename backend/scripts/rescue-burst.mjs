@@ -23,6 +23,7 @@ const {chromium}=require('playwright-core')
 const {io:client}=require('socket.io-client')
 const dist=fileURLToPath(new URL('../../frontend/dist/',import.meta.url))
 const dbName='rs_burst_'+randomUUID().slice(0,24)
+const artifactPrefix=process.argv.includes('--unique')?dbName+'-':''
 const connect=mongoose.connect.bind(mongoose)
 mongoose.connect=(uri,options)=>connect(uri,{...options,dbName})
 const report={started:new Date(),timings:{},checks:{},errors:[],expectedConflicts:0}
@@ -130,7 +131,7 @@ try{
   await waitFor(async()=>await User.countDocuments({_id:admin._id,'notices.kind':'submitted'})===1,'notifications')
   const inbox=await api(a,'inbox/'+admin.id)
   check('adminSOSNotices',new Set(inbox.notices.filter(n=>n.kind==='submitted').map(n=>n.caseId)).size)
-  await page.screenshot({path:fileURLToPath(new URL('../../burst-admin.png',import.meta.url))})
+  await page.screenshot({path:fileURLToPath(new URL('../../'+artifactPrefix+'burst-admin.png',import.meta.url))})
   await batch('retrySOS',pairs,({c,body})=>api(c,'requests/'+c.id,body,[200]))
   assert.equal(await Rescue.countDocuments(),10)
   const {users}=await api(a,'admin/users')
@@ -201,6 +202,6 @@ try{
     }
   }finally{
     await mongoose.disconnect()
-    await writeFile(new URL('../../burst-results.json',import.meta.url),JSON.stringify(report,null,2))
+    await writeFile(new URL('../../'+artifactPrefix+'burst-results.json',import.meta.url),JSON.stringify(report,null,2))
   }
 }

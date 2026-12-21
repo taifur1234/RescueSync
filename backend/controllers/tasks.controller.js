@@ -1,11 +1,12 @@
 import { notify, notifyCase } from '../services/live.js'
+import {closures} from '../services/closures.js'
 import { forget, requesterPoint } from './location.controller.js'
 import { randomUUID } from 'node:crypto'
 import User from '../models/user.model.js'
 import Rescue, { stages } from '../models/rescue.model.js'
 
 const verified = { role:'volunteer', suspended:{$ne:true}, 'application.status':'approved' }
-const release = { messages:1, activeVolunteer:1, assignedAt:1, assignmentId:1, responder:1 }
+const release = { messages:1, activeVolunteer:1, assignedAt:1, assignmentId:1, responder:1, dispatchEstimate:1 }
 const event = (req,action)=>({actor:req.user.id,action,at:new Date()})
 
 export async function availability(req,res) {
@@ -23,9 +24,10 @@ export async function tasks(req,res) {
   const person=await User.findOne({_id:id,...verified}).select('available')
   if (!person) return res.sendStatus(403)
   const rows=await Rescue.find({$or:[{activeVolunteer:id},{completedBy:id}]})
-    .select('feedback hasImage kind address latitude longitude people phone details priority status history assignedAt assignmentId updatedAt offerUntil')
+    .select('feedback hasImage kind address latitude longitude people phone details priority status history assignedAt assignmentId updatedAt offerUntil dispatchEstimate')
     .sort({updatedAt:-1}).lean()
   for (const row of rows) {
+    if(row.status!=='resolved')row.closures=closures(req.app).zones
     if (row.status==='submitted') delete row.phone
     const live=requesterPoint(row)
     if(live)row.requesterPoint=live
@@ -54,7 +56,7 @@ export async function assign(req,res) {
   try {
     const result=await Rescue.updateOne({...filter,status:'submitted',activeVolunteer:{$exists:false},owner:{$ne:volunteerId}},{
       $set:{activeVolunteer:volunteerId,responder:volunteer.fullName,assignedAt:new Date(),assignmentId:randomUUID(),escalated:false},
-      $unset:{offerUntil:1},
+      $unset:{offerUntil:1,dispatchEstimate:1},
       $push:{changes:event(req,'assigned')},
     })
     if (result.modifiedCount) void notifyCase(req,'assigned',[volunteerId])

@@ -181,8 +181,16 @@ const second=await readOffer()
 assert.equal(+second.offerUntil- +second.assignedAt,30000)
 console.log('Admin escalation and decline passed, awaiting real deadline')
 await delay(30500)
-await waitFor(async()=>(await readOffer()).activeVolunteer===volunteers[2].id,'timeout reassignment')
+// Road travel times can rank a different responder ahead of the next latitude.
+await waitFor(async()=>{
+  const offer=await readOffer()
+  return offer.activeVolunteer && offer.assignmentId!==second.assignmentId
+},'timeout reassignment')
 const third=await readOffer()
+assert(volunteers.slice(2).some(v=>v.id===third.activeVolunteer))
+assert(+third.assignedAt>=+second.offerUntil)
+assert(third.changes.some(change=>change.action==='expired'))
+console.log('Expired offer moved to volunteer',volunteers.findIndex(v=>v.id===third.activeVolunteer)+1)
 const stale=await api(volunteers[1],'tasks/'+volunteers[1].id+'/'+ids[0],{action:'accepted',assignmentId:second.assignmentId},[409])
 assert.equal(stale,409)
 await api(a,'admin/assign/'+ids[0],{volunteerId:null,assignmentId:third.assignmentId})

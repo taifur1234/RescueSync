@@ -1,5 +1,6 @@
 import {useEffect,useState,useRef} from 'react'
 import {located} from './distance.js'
+import {createPlanner} from './closureRouting.js'
 
 const router=import.meta.env.VITE_OSRM_URL||'https://router.project-osrm.org'
 const pair=p=>p.longitude.toFixed(4)+','+p.latitude.toFixed(4)
@@ -16,7 +17,8 @@ export async function roadRoute(key,signal){
     minutes:Math.max(1,Math.round(route.duration/60)),steps:route.legs.flatMap(l=>l.steps).filter(s=>s.distance>0)}
 }
 
-export function useRoad(from,to){
+export function useRoad(from,to,closures){
+  const zones=JSON.stringify(closures||[])
   const [enabled,setEnabled]=useState(false)
   const [result,setResult]=useState(null)
   const last=useRef(0)
@@ -27,6 +29,9 @@ export function useRoad(from,to){
   const active=!!key
   useEffect(()=>{
     if(!active)return
+    const restrictions=JSON.parse(zones)
+    const plan=createPlanner()
+    last.current=0
     const controller=new AbortController()
     let timer
     async function run(){
@@ -36,10 +41,20 @@ export function useRoad(from,to){
       nextRequest=Date.now()+1200
       const sent=latest.current
       try{
-        const route=await roadRoute(sent,AbortSignal.any([controller.signal,AbortSignal.timeout(10000)]))
-        if(!controller.signal.aborted)setResult({route,sent})
+        const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])
+        let route
+        if(restrictions.length){
+          const [a,b]=sent.split(';').map(p=>{
+            const [longitude,latitude]=p.split(',').map(Number)
+            return {latitude,longitude}
+          })
+          const {current}=await plan(a,b,restrictions,signal)
+          if(!current)throw Error('No verified route')
+          route={path:current.path,km:current.metres/1000,minutes:Math.max(1,Math.round(current.seconds/60)),steps:[]}
+        }else route=await roadRoute(sent,signal)
+        if(!controller.signal.aborted)setResult({route,sent,zones})
       }catch{
-        if(!controller.signal.aborted)setResult({error:true,sent})
+        if(!controller.signal.aborted)setResult({error:true,sent,zones})
       }
       if(!controller.signal.aborted)timer=setTimeout(check,2000)
       function check(){
@@ -49,7 +64,7 @@ export function useRoad(from,to){
     }
     run()
     return ()=>{clearTimeout(timer);controller.abort()}
-  },[active])
+  },[active,zones])
   return {enabled,toggle:()=>{setEnabled(v=>!v);setResult(null);last.current=0},
-    road:active?result?.route:null,error:active&&result?.error,updating:active&&key!==result?.sent}
+    road:active&&zones===result?.zones?result?.route:null,error:active&&zones===result?.zones&&result?.error,updating:active&&(zones!==result?.zones||key!==result?.sent)}
 }
