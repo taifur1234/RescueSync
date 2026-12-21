@@ -1,5 +1,7 @@
 # RescueSync
 
+[Deploy with GitHub, Render and Netlify](DEPLOYMENT.md) · [Run the three-screen rescue demo](PHASE-13.md)
+
 Use Node.js 22.12+ and npm. From the project root, run each service in its own terminal.
 
 | Service | Install from lockfile | Start development |
