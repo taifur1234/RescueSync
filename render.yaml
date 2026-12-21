@@ -15,7 +15,7 @@ services:
       - key: NODE_ENV
         value: production
       - key: CLIENT_ORIGIN
-        value: https://rescuesync-taifur1234.netlify.app
+        value: https://rescuesyncc.netlify.app
       - key: MONGODB_URI
         sync: false
       - key: GROQ_API_KEY

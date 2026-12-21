@@ -16,7 +16,7 @@ The Blueprint sets these build options automatically.
 | Build Command | `npm --prefix backend ci --omit=dev` |
 | Start Command | `npm --prefix backend start` |
 | Health Check Path | `/api/health` |
-| CLIENT_ORIGIN | `https://rescuesync-taifur1234.netlify.app` |
+| CLIENT_ORIGIN | `https://rescuesyncc.netlify.app` |
 
 Keep the repository root available because the matching engine imports two shared helpers from the frontend. Copy the actual Render HTTPS URL on the service page. Do not assume the proposed name is available.
 
