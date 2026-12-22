@@ -14,6 +14,7 @@ const schema = new mongoose.Schema({
   completedBy: String,
   messages: { type:[{_id:false,key:String,sender:String,text:String,at:Date}],select:false },
   assignmentId: String,
+  dispatchDecision: {type:mongoose.Schema.Types.Mixed,select:false},
   assignedAt: Date,
   dispatchEstimate: {type:new mongoose.Schema({
     mode:{type:String,enum:['road','straight']},metres:Number,seconds:Number,detour:Boolean

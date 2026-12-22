@@ -47,7 +47,7 @@ export async function createRequest(req, res) {
 
 export async function listRequests(req, res) {
   const filter = req.user.role === 'admin' ? {} : { owner:req.user.id }
-  const requests = await Rescue.find(filter, req.user.role === 'admin' ? {} : {changes:0}).sort({ createdAt:-1 }).lean()
+  const requests = await Rescue.find(filter, req.user.role === 'admin' ? '+dispatchDecision' : {changes:0,dispatchDecision:0}).sort({ createdAt:-1 }).lean()
 
   if(Array.isArray(requests))for(const row of requests){
     row.requesterPoint=requesterPoint(row)
@@ -81,7 +81,7 @@ export async function changeStatus(req, res) {
   if (status!=='cancelled') filter.activeVolunteer = { $exists:false }
   const prior=status==='cancelled' && req.app?.get('live') ? await Rescue.findOne(filter).select('activeVolunteer assignmentId') : null
   if (prior) filter.assignmentId=prior.assignmentId||null
-  const cleanup = status==='cancelled' ? { $unset:{activeVolunteer:1,assignmentId:1,assignedAt:1,responder:1,dispatchEstimate:1} } : {}
+  const cleanup = status==='cancelled' ? { $unset:{activeVolunteer:1,assignmentId:1,assignedAt:1,responder:1,dispatchEstimate:1,dispatchDecision:1} } : {}
   const request = await Rescue.findOneAndUpdate(filter, {
     ...cleanup,
     $set:{ status }, $push:{ history:{ status, at:new Date() }, changes:{actor:req.user.id,action:status,at:new Date()} },

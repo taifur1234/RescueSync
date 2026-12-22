@@ -6,13 +6,13 @@ import {distance} from '../../frontend/src/components/distance.js'
 import {recommend,localReport,withRatings} from '../../frontend/src/components/intelligence.js'
 import {closures,checkRoad} from './closures.js'
 import {compareUrgency,priority} from '../../frontend/src/components/dispatchPriority.js'
-import {compareRoadMatches} from '../../frontend/src/components/roadMatch.js'
+import {compareRoadMatches,explainMatch} from '../../frontend/src/components/roadMatch.js'
 import {roadTable} from './roadTable.js'
 
 const eligible={role:'volunteer',available:true,suspended:{$ne:true},'application.status':'approved'}
 const waiting={automatic:true,status:'submitted',activeVolunteer:{$exists:false}}
 const event=action=>({actor:'dispatch',action,at:new Date()})
-const clear={activeVolunteer:1,responder:1,assignedAt:1,assignmentId:1,offerUntil:1,dispatchEstimate:1}
+const clear={activeVolunteer:1,responder:1,assignedAt:1,assignmentId:1,offerUntil:1,dispatchEstimate:1,dispatchDecision:1}
 export function shortlist(row,volunteers,ratings){
   const target=requesterPoint(row)||row
   const nearby=volunteers.filter(v=>v._id!==String(row.owner)&&!row.tried?.includes(v._id)&&
@@ -105,9 +105,16 @@ export async function dispatch(app, outdated=()=>false){
     }
     const critical=priority(row)==='critical'
     const ranked=[]
+    const excluded=[]
+    const exclude=(v,reason)=>{if(excluded.length<2)excluded.push({name:v.fullName,reason})}
     const options=list.filter(v=>v._id!==current&&distance(target,v.point)<=25)
       .map(v=>({...v,road:read(v.point,target),other:held.get(v._id)}))
-      .filter(v=>v.road!==null&&(!busy.has(v._id)||(critical&&v.other&&priority(v.other)!=='critical')))
+      .filter(v=>{
+        if(v.road===null){exclude(v,'blocked');return false}
+        if(!busy.has(v._id)||(critical&&v.other&&priority(v.other)!=='critical'))return true
+        exclude(v,'busy')
+        return false
+      })
       .sort((a,b)=>Number(!!a.other)-Number(!!b.other)||compareRoadMatches(a,b))
     for(const v of options){
       // Do not spend the offer window routing busy teams when a free one can respond.
@@ -118,14 +125,14 @@ export async function dispatch(app, outdated=()=>false){
         match.road && v.road && match.road.seconds<v.road.seconds))continue
       const road=await roadFor(v)
       if(stale(row))return
-      if(road===null||road==='unknown')continue
+      if(road===null||road==='unknown'){exclude(v,road===null?'blocked':'unknown');continue}
       ranked.push({...v,road})
     }
     // Free teams before displacement. If a detour works, keep the existing
     // team unless a free, suitable responder can get there sooner.
     ranked.sort((a,b)=>Number(!!a.other)-Number(!!b.other)||compareRoadMatches(a,b))
     let assigned=false
-    for(const v of ranked){
+    for(const [index,v] of ranked.entries()){
       if(existing && (v.other||!v.road||v.road.seconds>=existing.seconds||incumbent.primaryMatch&&!v.primaryMatch))continue
       if(!await User.exists({...eligible,_id:v._id}))continue
       if(stale(row))return
@@ -142,6 +149,7 @@ export async function dispatch(app, outdated=()=>false){
         const result=await Rescue.updateOne({...filter,tried:{$ne:v._id}},{
           $set:{assignedAt:at,activeVolunteer:v._id,responder:v.fullName,assignmentId:randomUUID(),
             offerUntil:new Date(+at+30000),escalated:false,
+            dispatchDecision:{...explainMatch(v,ranked.slice(index+1),excluded),priority:priority(row),at,rerouted:!!current},
             dispatchEstimate:v.road?{mode:'road',...v.road}:{mode:'straight',metres:Math.round(v.km*1000)}},
           $push:{changes:event(current?'rerouted':'assigned')}
         })

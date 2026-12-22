@@ -43,11 +43,36 @@ function drill(t,rows,count=1){
   return {app,notices,close}
 }
 
+test('dispatch records road alternatives without saving private coordinates',async t=>{
+  const row=incident('rank','high')
+  const {app}=drill(t,[row],2)
+  app.set('roadTable',async()=>from=>({...road,seconds:from.longitude===pin.longitude?120:300}))
+  await dispatch(app)
+  const d=row.dispatchDecision
+  assert.equal(d.name,row.responder)
+  assert.equal(d.seconds,120)
+  assert.equal(d.alternatives[0].reason,'eta')
+  assert.equal(d.alternatives[0].seconds,300)
+  assert.doesNotMatch(JSON.stringify(d),/latitude|longitude|phone|email/)
+})
+
+test('no driving estimate stays distinct from an inaccessible route',async t=>{
+  const row=incident('fallback','high')
+  const {app}=drill(t,[row],2)
+  app.set('roadTable',async()=>from=>from.longitude===pin.longitude?undefined:null)
+  await dispatch(app)
+  assert.equal(row.dispatchDecision.seconds,undefined)
+  assert.equal(row.dispatchDecision.alternatives[0].reason,'blocked')
+})
+
 test('critical request takes a pending lower priority offer and puts displaced case back in queue',async t=>{
   const old=offer(),urgent=incident('new','critical')
   const {app,notices}=drill(t,[old,urgent])
   await dispatch(app)
   assert.equal(urgent.activeVolunteer,'a')
+  assert.equal(urgent.dispatchDecision.redirected,true)
+  assert.equal(urgent.dispatchDecision.priority,'critical')
+  assert.equal(urgent.dispatchDecision.at,urgent.assignedAt)
   assert.notEqual(urgent.assignmentId,'original')
   assert.equal(old.activeVolunteer,undefined)
   assert.equal(old.escalated,true)

@@ -19,6 +19,8 @@ import { HeartHandshake } from 'lucide-react'
 import { CloudSun } from 'lucide-react'
 import { useLiveRefresh } from '../components/liveEvents.jsx'
 import DispatchStatus from '../components/DispatchStatus.jsx'
+import DispatchDecision from '../components/DispatchDecision.jsx'
+import {explainMatch} from '../components/roadMatch.js'
 import RescueMap, { CaseMap, useExpiry } from '../components/RescueMap.jsx'
 import { rank, located, kmLabel } from '../components/distance.js'
 import { useEffect, useState } from 'react'
@@ -300,6 +302,7 @@ function Emergency({row,t,busy,save,user,message,setMessage,available,assigned})
       {row.feedback?.rating&&<p className="font-bold text-rust">★ {row.feedback.rating}/5 · {row.feedback.comment}</p>}
       {row.people && <p>{t('People affected','प्रभावित लोग')} · {row.people}</p>}
       <DispatchStatus row={row} t={t}/>
+      <DispatchDecision decision={row.dispatchDecision} t={t}/>
       {active(row) && <CaseMap row={row} point={selected?.point||assigned?.point} t={t}/> }
       {row.latitude!=null && <p>GPS · {row.latitude}, {row.longitude}</p>}
       {row.phone && <a className="inline-flex min-h-11 items-center font-bold text-rust underline" href={'tel:'+row.phone.replace(/[^+\d]/g,'')}>{row.phone}</a>}
@@ -385,6 +388,8 @@ function MatchPanel({row,available,report,t,assignTo,busy,selection,setSelection
   const candidates=recommend(rank(row,available),report||localReport(row.details||'',row.kind))
     .map(u=>({...u,road:routes?.get(u._id)})).sort(compareRoadMatches)
   const best=candidates.find(u=>routes?.has(u._id)&&u.road!==null)
+  const preview=best&&explainMatch(best,candidates.filter(u=>u!==best&&routes.has(u._id)&&u.road!==null),
+    candidates.filter(u=>u.road===null).map(u=>({name:u.fullName,reason:'unknown'})))
   const selected=candidates.find(u=>u._id===selection)
   const label=u=>u.road===null?t('No driving route','सड़क मार्ग नहीं मिला'):
     u.road?roadLabel(u.road,t):Number.isFinite(u.km)?kmLabel(u.km)+' '+t('straight line','सीधी दूरी'):t('No distance','दूरी नहीं')
@@ -396,12 +401,9 @@ function MatchPanel({row,available,report,t,assignTo,busy,selection,setSelection
         best?t('Road data unavailable. Using straight-line distance.','सड़क की जानकारी नहीं मिली। सीधी दूरी का अनुमान है।'):
         t('No automatic match. Verify access before assigning manually.','स्वतः मिलान नहीं मिला। कार्य सौंपने से पहले रास्ते की जाँच करें।')}
     </p>
-        {!selected&&best&&(best.matches.length>0||Number.isFinite(best.km)||best.reviews)&&<div className="min-w-0 rounded-2xl border border-orange-200 bg-paper p-4">
-          <div className="flex items-center gap-2 text-sm font-extrabold text-rust"><UserCheck size={19}/>{t('Suggested volunteer','सुझाया गया स्वयंसेवक')}</div>
-          <strong className="mt-2 block text-lg">{best.fullName}</strong>
-          <p className="my-1 text-sm">{label(best)} · {best.reviews?'★ '+(best.reviews.total/best.reviews.count).toFixed(1)+' ('+best.reviews.count+')':t('No ratings yet','रेटिंग बाकी')}</p>
-          <p className="text-sm font-bold">{best.matches.map(s=>t(...skillNames[s])).join(' · ')||t('Check skills manually','कौशल जाँचें')}</p>
-          {best.primary&&<p className="mt-1 text-xs font-semibold text-rust">{best.primaryMatch?t('Primary skill matched','मुख्य कौशल मिला'):t('Verify primary skill','मुख्य कौशल जाँचें')} · {t(...skillNames[best.primary])}</p>}
+        {!selected&&best&&(best.matches.length>0||Number.isFinite(best.km)||best.reviews)&&<div className="min-w-0">
+          <DispatchDecision decision={{...preview,priority:priority(row)}} t={t}/>
+          <p className="mt-2 text-sm text-slate-600">{[best.reviews?'★ '+(best.reviews.total/best.reviews.count).toFixed(1)+' ('+best.reviews.count+')':t('No ratings yet','रेटिंग बाकी'),...best.matches.filter(s=>s!==best.primary).map(s=>t(...skillNames[s]))].join(' · ')}</p>
           <p className="my-3 text-sm">{t('Confirm the assignment to send this task to the volunteer.','कार्य भेजने के लिए असाइनमेंट की पुष्टि करें।')}</p>
           <button type="button" disabled={busy} className={button+' w-full'} onClick={()=>assignTo(best)}>{t('Assign to ','कार्य सौंपें ')}{best.fullName}</button>
         </div>}

@@ -87,7 +87,13 @@ try{
       if(path==='/dashboard/admin'){
         await page.locator('button').filter({hasText:'23310045'}).first().click()
         const drawer=page.locator('dialog[open].side-sheet')
-        await drawer.getByText(/≈ 6 .*4\.2/).filter({visible:true}).first().waitFor()
+        const decision=drawer.locator('.dispatch-decision').first()
+        await decision.getByText(/6 (min|मिनट)/).first().waitFor()
+        assert.match(await decision.innerText(),/4\.2 km/)
+        await decision.locator('summary').click()
+        await decision.getByText('Across river',{exact:true}).waitFor()
+        assert(await decision.evaluate(el=>el.scrollWidth<=el.clientWidth))
+        if(process.argv.includes('--shots'))await decision.screenshot({path:'node_modules/.audit/decision-'+width+'.png'})
         assert.equal(await drawer.locator('strong').filter({hasText:'Demo Volunteer 5'}).count(),1)
         await page.keyboard.press('Escape')
       }
